@@ -56,9 +56,9 @@ Về cắt tỉa: cắt từng trọng số không giúp gì trên ESP-NN vì kh
 
 ## Slide 6 — Kiến trúc tổng thể (2:40–3:20 · Vũ Văn Duy · 40 giây)
 
-Nhóm thiết kế theo hai nhánh. Nhánh thứ nhất dùng YOLO trên GPU làm đối chứng cho bài toán phát hiện biển trong toàn ảnh. Nhánh thứ hai dùng bộ phân loại vùng quan tâm, gọi tắt là ROI, để triển khai trên ESP32-S3.
+Ở bàn test, camera lấy ảnh rồi firmware cắt vùng ROI cố định. MobileNetV2 S8 INT8 phân loại 10 loại biển và lớp nền. Hệ thống xác nhận lớp qua 3 khung rồi mới bật cảnh báo.
 
-Hai kết quả này không tương đương: detector phải tìm và phân loại biển trong toàn ảnh, còn classifier nhận đầu vào là vùng đã chọn. Ở bản demo, vùng biển được kiểm soát trên bàn; nhóm chưa chứng minh thiết bị tự tìm biển đáng tin cậy ngoài đường.
+YOLO chạy trên máy tính để đối chứng khả năng phát hiện trên toàn ảnh. Trong demo, nhóm đặt biển trong vùng cắt của camera.
 
 ## Slide 7 — Phần cứng (3:20–4:00 · Vũ Văn Duy · 40 giây)
 
@@ -90,21 +90,21 @@ YOLO VR-TSD là đối chứng toàn ảnh trên máy tính: test 327 ảnh đ�
 
 ## Slide 11 — TinyML và đo bo `S8` (6:40–7:50 · Hoàng Cao Sơn và Vũ Văn Duy · 70 giây)
 
-**Sơn:** Bảng bên trái so sánh cùng mô hình S8 trước và sau lượng tử. File giảm từ 2,75 xuống 0,99 MB; riêng trọng số nhỏ 3,85 lần, phần còn lại là tham số lượng tử theo từng kênh. Top-1 giảm 1,96 điểm trên val, đạt chỉ tiêu 3 điểm, nhưng giảm 4,15 điểm trên test, chủ yếu do biển đi chậm W.245 bị đoán thành nền; hướng sửa là QAT. Về cắt tỉa: che 20 đến 40% kênh trên SSD không huấn luyện lại làm mô hình sụp, nên pruning chưa thành công và không dùng.
+**Sơn:** Sau khi nén, file S8 giảm từ 2,75 xuống 0,99 MB. Top-1 trên test crop giảm từ 81,89% xuống 77,74%, tức giảm 4,15 điểm phần trăm.
 
-**Duy:** Đo cùng lượt trên ESP32-S3 cho thấy INT8 chạy 283,7 ms, nhanh hơn FP32 16,7 lần và giảm Tensor Arena từ 1.106 xuống 359,7 KB trên PSRAM. Cả pipeline benchmark B đạt 301,7 ms, tương đương 3,3 FPS, chưa đạt mục tiêu dưới 150 ms và ít nhất 5 FPS. Chạy liên tục 30 phút ghi 0 lỗi và 0 reset, nhưng thiếu 2 mốc log Serial và chưa đo dòng điện mA. Tiếp theo Sơn sẽ trình bày hai tối ưu bổ sung trên bo.
+**Duy:** Đo cùng lượt trên ESP32-S3, riêng Invoke của INT8 nhanh hơn 16,7 lần. Arena đã dùng giảm từ 1.106,3 xuống 359,7 KB. Lượt đo cả pipeline của bản demo đạt 3,3 FPS. Arena 396,6 KB thuộc lượt đo pipeline này.
 
 ## Slide 12 — Tối ưu bổ sung đo trên bo (7:50–8:30 · Hoàng Cao Sơn · 40 giây)
 
-Để cải thiện tốc độ trên bo, nhóm thử tiếp hai hướng tối ưu bổ sung từ ngày 18 đến 19 tháng 12. Thứ nhất, nâng cấp thư viện ESP-NN từ bản 1.5.0 lên 1.6.0 mà giữ nguyên mô hình S8: đầu ra khớp từng bit trên 13/13 khung hình, thời gian xử lý giảm từ 295,4 xuống 172,2 ms, đạt 5,6 FPS và soak 15 phút không lỗi.
+Giữ nguyên S8 và nâng ESP-NN từ 1.5.0 lên 1.6.0 giúp tốc độ ghi trong log tăng từ 3,2 lên 5,6 FPS. Nhóm cũng thử mô hình nhỏ hơn, nhận ảnh 64×64.
 
-Thứ hai, áp dụng chưng cất tri thức sang mô hình trò 64×64: tốc độ đạt 40,2 ms, tương đương 19,9 FPS, nằm gọn trong 182 KB SRAM nội, đạt 88,5% trên test sạch và 10/13 biển dừng hình. Tuy nhiên, trên playlist demo 3 vòng mô hình trò chỉ đạt 24/27 do sót biển đi chậm và báo nhầm biển 80, nên nhóm vẫn giữ S8 ổn định 27/27 cho bản demo chính. Xin chuyển sang Hôn tổng kết.
+Bản 64×64 đạt 19,9 FPS và dùng 182 KB SRAM. Trên playlist 3 vòng, bản này đạt 24/27 ở khoảng cách 18–20 cm, còn S8 đạt 27/27. Nhóm giữ S8 cho demo. Xin chuyển sang Hôn tổng kết.
 
 ## Slide 13 — Kết luận và hướng phát triển (8:30–9:30 · Trần Hoàng Hôn · 60 giây)
 
-Nhóm đã hoàn thiện chuỗi công việc từ dữ liệu, huấn luyện AI, nén TinyML đến kiểm thử trên bo thật. Bên cạnh bản demo S8 chạy ổn định 30 phút và đạt 27/27 trên playlist, các tối ưu bổ sung đã đưa tốc độ lên 5,6 FPS với ESP-NN 1.6.0 và 19,9 FPS, vừa 182 KB SRAM với mô hình trò 64×64.
+Bản demo S8 nhận đúng 27/27 lượt trên playlist đã chọn ở bàn test. Khi phát clip đường phố ở tốc độ 1×, hệ thống đạt 0/13. Hai kết quả cho thấy ảnh hưởng của cách đặt biển và chuyển động lên vùng ROI cố định.
 
-Kết quả quan trọng không kém là phát hiện rò rỉ cảnh và nhìn rõ giới hạn: hệ thống hiện mới phân loại vùng ROI kiểm soát, clip tốc độ thật 1× còn 0/13 và chưa đo dòng mA. Giai đoạn tiếp theo nhóm sẽ dựng Dataset v4 gom cụm cảnh trước khi chia, bổ sung hai lớp còn thiếu, hoàn thiện kiểm thử mô hình 64×64 kèm bộ tìm vùng HSV/MSER và QAT. Nhóm không xem nguyên mẫu này là thiết bị hỗ trợ lái sẵn sàng dùng ngoài giao thông.
+Nhóm sẽ gom cụm cảnh trước khi chia Dataset v4, bổ sung các biển dễ nhầm và kiểm thử bước tìm ROI trên clip đường phố.
 
 ## Slide 14 — Tài liệu tham khảo (9:30–9:40 · Trần Hoàng Hôn · 10 giây)
 
