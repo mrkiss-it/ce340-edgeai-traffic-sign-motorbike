@@ -24,12 +24,11 @@
 | `tests/test_prune_and_tradeoff.py` | Bộ unit test kiểm tra logic Pareto, đọc CSV và filter masking | Hoàn thành (`[S6]`) |
 | `tests/test_quantize_real_model.py` | Bộ unit test kiểm tra mặc định và cờ `--output-json` của `quantize_real_model.py` | Hoàn thành |
 
-## Chạy lại số liệu INT8 của ROI Classifier (dùng khi bảo vệ)
+## Chạy lại số liệu INT8 của ROI Classifier
 
 ```bash
 pip install tflite matplotlib numpy
-python 04_tinyml_optimization/roi_int8_evidence.py \
-  --tflite "Nộp đồ án cuối kỳ/03 Sản phẩm/02 Mã nguồn/AI_TinyML/04_tinyml_optimization/traffic_sign_model_int8.tflite"
+python 04_tinyml_optimization/roi_int8_evidence.py
 ```
 
 Kết quả in ra màn hình: phân rã `1.038.768 B` của file INT8, Top-1/Macro-F1 FP32 và INT8 trên val/test, độ lệch `Δ`.

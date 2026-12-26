@@ -1,73 +1,71 @@
-# Hồ sơ Đồ án môn học CE340 - Trí tuệ nhân tạo cho Hệ thống nhúng
+# Hệ thống nhận diện biển báo giao thông đường bộ Việt Nam cho xe máy dựa trên Edge AI & TinyML
 
-Đề tài: **Hệ thống nhận diện biển báo giao thông đường bộ Việt Nam cho xe máy trong điều kiện thời tiết phức tạp dựa trên Edge AI & TinyML**
+Đồ án môn học **CE340 — Trí tuệ nhân tạo cho Hệ thống nhúng** (Học kỳ 1, năm học 2026–2027)  
+- **Nhóm thực hiện:** Nhóm 007 (5 thành viên) — Lớp `CE340.G12.LT.TTNT`  
+- **Đơn vị đào tạo:** Khoa Khoa học Máy tính, Trường Đại học Công nghệ Thông tin (ĐHQG-HCM)  
+- **Giảng viên hướng dẫn:** ThS. Phan Đình Duy (`duypd@uit.edu.vn`)  
+- **Trạng thái:** Đã hoàn thành và bảo vệ đồ án cuối kỳ (`23/12/2026`)
 
-- Nhóm thực hiện: **Nhóm 007** (5 thành viên)
-- Lớp học phần: **CE340.G12.LT.TTNT**
-- Đơn vị đào tạo: Khoa Khoa học Máy tính, Trường Đại học Công nghệ Thông tin (ĐHQG-HCM)
-- Giảng viên hướng dẫn: ThS. Phan Đình Duy (`duypd@uit.edu.vn`)
-- Học kỳ: HK1, năm học 2026 - 2027
-- Thời gian thực hiện: Tuần 3 đến Tuần 8 (`04/11 - 15/12/2026`); báo cáo đồ án (tính điểm cuối kỳ) ở **Tuần 9, ngày bảo vệ đã đăng ký `23/12/2026`**
+---
 
-## Tóm tắt đề tài
+## Tổng quan đề tài
 
-Đề tài hướng đến xây dựng hệ thống nhận diện biển báo giao thông Việt Nam dành cho xe máy, có khả năng hoạt động độc lập trong điều kiện thời tiết phức tạp. Nhóm thực hiện thu thập, xử lý và tăng cường dữ liệu hình ảnh; huấn luyện, so sánh các mô hình học sâu như YOLO, MobileNet và tối ưu bằng kỹ thuật TinyML, lượng tử hóa INT8 để triển khai trên thiết bị nhúng ESP32-S3. Kết quả mong đợi là thiết bị nhỏ gọn gắn trên xe máy, có khả năng nhận diện biển báo theo thời gian thực và cảnh báo bằng hình ảnh, âm thanh, góp phần nâng cao an toàn giao thông.
+Đề tài xây dựng hệ thống nhận diện biển báo giao thông Việt Nam (chuẩn **QCVN 41:2019/BGTVT**) dành cho xe máy, vận hành độc lập không cần kết nối mạng trên vi điều khiển **ESP32-S3-CAM (N16R8)** tích hợp cảm biến camera OV3660, màn hình OLED SH1106, đèn LED và còi buzzer cảnh báo.
 
-### Phạm vi dự kiến và thực nghiệm
+### Kết quả chính
 
-Đề cương ban đầu dự kiến 12 lớp biển báo; phạm vi dữ liệu và firmware hiện tại là **10 lớp biển báo QCVN 41:2019/BGTVT** (cộng lớp nền `background` cho bộ phân loại ROI). Trong các nguồn đã khảo sát, `R.301a` chưa có mẫu phù hợp và `W.209` chỉ có 18 bbox từ một cảnh nên không đủ đánh giá độc lập theo cảnh; hai lớp này được đưa vào hướng mở rộng tiếp theo.
+- **Phạm vi dữ liệu:** **10 lớp biển báo QCVN 41:2019/BGTVT** (`3.275` ảnh / `4.177` biển báo) và tập **ROI Classifier 11 lớp** (`ce340_roi_cls_v2`, `5.977` crop `128×128`, gồm 10 lớp biển + lớp `background`).
+- **Mô hình triển khai chính trên ESP32-S3 (`MobileNetV2 α=0,50`, `128×128`, Full INT8):**
+  - Dung lượng: `0,99 MB` (`1.038.768 B`, giảm `63,94%` so với FP32 `.tflite`), `6/6` toán tử tăng tốc **ESP-NN**.
+  - Độ chính xác: Top-1 val `86,08%`, test đầy đủ `77,74%`, test sạch chống rò rỉ cảnh (7 lớp) `68,09%`, tập kiểm tra độc lập bên ngoài `78,41%` (`352` crop).
+  - Hiệu năng trên bo thật ESP32-S3-CAM: suy luận `283,6 ms`, toàn luồng QVGA `301,7 ms` (`3,3 FPS`), Tensor Arena `396,6 KB` (PSRAM), chạy liên tục 30 phút ổn định (`42,8–45,8 °C`, `0` lỗi/reset).
+- **Khảo sát tối ưu bổ sung trên bo thật:**
+  - Nâng cấp `esp-nn 1.6.0`: `172,2 ms` (`5,59 FPS`).
+  - Mô hình chưng cất tri thức (`Student KD α=0,35`, `64×64`): `40,2 ms` (`19,9 FPS`, `182 KB` SRAM).
+- **Mô hình đối chứng trên máy chủ:** `YOLOv8n VR-TSD 640×640` (10 lớp) đạt `mAP@0.5 = 73,69%` trên tập test và `36,54%–57,13%` trên 4 kịch bản thời tiết tổng hợp (mưa, mờ chuyển động, che khuất, thiếu sáng).
 
-Mô hình triển khai chính trên vi điều khiển là **ROI Classifier 11 lớp Full INT8** (`MobileNetV2 α=0,50`, `128×128`), huấn luyện trên `ce340_roi_cls_v2` (5.977 crop):
-- **FP32:** Top-1 val `88,04%`, test đầy đủ `81,89%`, test sạch chống rò rỉ (7 lớp) `71,06%`.
-- **Full INT8 (chạy thực tế trên ESP32-S3-CAM + OV3660):** kích thước `0,99 MB` (`1.038.768 B`, giảm `63,94%` so với FP32 `.tflite`), `6/6` toán tử tăng tốc ESP-NN; Top-1 val `86,08%`, test đầy đủ `77,74%`, test sạch `68,09%`, tập kiểm tra độc lập bên ngoài `78,41%` (352 crop). Trên bo thật: thời gian suy luận `283,6 ms`, toàn luồng QVGA `301,7 ms` (`3,3 FPS`), Tensor Arena `396,6 KB` (PSRAM), chạy liên tục 30 phút ổn định (`42,8–45,8 °C`, `0` lỗi/reset).
-- **Khảo sát tối ưu bổ sung trên bo thật:** nâng cấp `esp-nn 1.6.0` đạt `172,2 ms` (`5,59 FPS`); mô hình học sinh chưng cất tri thức (`Student KD α=0,35`, `64×64`) đạt `40,2 ms` (`19,9 FPS`, `182 KB` SRAM).
-- **Mô hình đối chứng máy chủ:** `YOLOv8n VR-TSD 640×640` (10 lớp) đạt test `mAP@0.5 = 73,69%` (4 kịch bản thời tiết tổng hợp từ `36,54%` đến `57,13%`).
+---
 
-Chi tiết kiểm định nhãn lớp 4 (`P.104` / `P.111`) và lọc rò rỉ cảnh chéo split (`audit/issue25/clean_val.csv`, `clean_test.csv`) được lưu minh bạch trong `01_dataset/` và `Nộp đồ án cuối kỳ/03 Sản phẩm/01 Dữ liệu/`.
+## Tài liệu nộp & Liên kết tải dữ liệu
 
-## Danh sách thành viên và phân công
+- **Báo cáo đồ án (PDF):** [`06_reports_slides/Báo cáo Đồ án CE340 Nhóm 007.pdf`](./06_reports_slides/B%C3%A1o%20c%C3%A1o%20%C4%90%E1%BB%93%20%C3%A1n%20CE340%20Nh%C3%B3m%20007.pdf)
+- **Slide thuyết trình (PDF):** [`06_reports_slides/Slide Báo cáo Đồ án CE340 Nhóm 007.pdf`](./06_reports_slides/Slide%20B%C3%A1o%20c%C3%A1o%20%C4%90%E1%BB%93%20%C3%A1n%20CE340%20Nh%C3%B3m%20007.pdf)
+- **Bộ dữ liệu ảnh, trọng số & Video demo (Google Drive):** xem chi tiết và mã kiểm tra SHA-256 trong [`01_dataset/LINK_TAI_DU_LIEU.txt`](./01_dataset/LINK_TAI_DU_LIEU.txt) ([Thư mục Google Drive gốc](https://drive.google.com/drive/folders/1k-8P05v1hL_P8UKHAhiTPTjO7y77EDRU?usp=sharing))
 
-| STT | Họ và tên       |     MSSV     | Vai trò                                           | Công việc chính                                                                                                                                               |
-| :-: | :----------------- | :----------: | :------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|  1  | Trần Hoàng Hôn  | `26410046` | Trưởng nhóm, ngoại vi và kiểm tra tích hợp | Lập kế hoạch, kiểm tra chất lượng bàn giao, thiết kế mạch ngoại vi (OLED, Buzzer, LED) và tổng hợp báo cáo                                      |
-|  2  | Nguyễn Duy Khang  | `26410055` | Dữ liệu và tăng cường ảnh                   | Thu thập, chuẩn hóa nhãn dataset biển báo Việt Nam (QCVN 41:2019); xây dựng script tăng cường ảnh thời tiết (mưa, mờ, che khuất, thiếu sáng) |
-|  3  | Phạm Thành Trung | `26410141` | Huấn luyện và đánh giá mô hình             | Huấn luyện các kiến trúc YOLOv8n, YOLOv5u nano, MobileNetV2-SSD; đo và so sánh Precision, Recall, F1, mAP@0.5                                            |
-|  4  | Vũ Văn Duy       | `26410031` | Phần cứng và firmware ESP32-S3                  | Nạp mô hình INT8 lên kit ESP32-S3-CAM, lắp ráp mạch và hộp gắn ghi-đông, đo thực tế FPS, độ trễ và dòng tiêu thụ (mA)                      |
-|  5  | Hoàng Cao Sơn    | `25730061` | Tối ưu hóa TinyML                               | Thực hiện cắt tỉa (Pruning) và lượng tử hóa số nguyên 8-bit (PTQ INT8) bằng TFLite/ONNX cho vi điều khiển                                         |
+---
 
-## Cấu trúc thư mục dự án
+## Cấu trúc thư mục
 
 ```text
 ce340-edgeai-traffic-sign-motorbike/
-  01_dataset/                                     Thu thập, chuẩn hóa nhãn và danh mục 10 lớp (classes.yaml)
-  02_augmentation/                                Script Albumentations giả lập 4 điều kiện thời tiết
-  03_models_benchmark/                            Huấn luyện và đánh giá baseline (YOLOv8n, YOLOv5u, MobileNetV2-SSD)
-  04_tinyml_optimization/                         Cắt tỉa (Pruning), lượng tử hóa Full INT8 và phân tích Pareto
-  05_firmware_esp32s3/                            Danh mục linh kiện (BOM), firmware cảnh báo (traffic_sign_alert), benchmark và driver ngoại vi
-  06_reports_slides/                              Báo cáo tuần, phân tích tình huống xe máy, báo cáo đồ án và slide nghiệm thu
-  Nộp đồ án cuối kỳ/                              Gói hồ sơ nộp cuối kỳ (01 Quyển, 02 Trình bày, 03 Sản phẩm)
-  Đề cương chi tiết Đồ án CE340.docx              Đề cương chi tiết nộp giảng viên (Word)
-  Kế hoạch thực hiện Đồ án CE340 Nhóm 007.xlsx    Bảng tiến độ thực hiện (Tuần 3 - Tuần 8) và báo cáo (Tuần 9)
-  Đề cương chi tiết Đồ án CE340.md                Bản Markdown đề cương chi tiết
-  Khảo sát đề tài và phương án thiết kế CE340.md  Tài liệu khảo sát đề tài và so sánh phương án lắp đặt
-  Kế hoạch thực hiện Tuần 4.md                    Kế hoạch và kết quả Tuần 4
-  Kế hoạch thực hiện Tuần 5.md                    Kế hoạch và kết quả Tuần 5
-  Kế hoạch thực hiện Tuần 6.md                    Kế hoạch và kết quả Tuần 6
-  Kế hoạch thực hiện Tuần 7.md                    Kế hoạch và cập nhật tiến độ Tuần 7
-  Kế hoạch thực hiện Tuần 8.md                    Kế hoạch đóng gói demo, báo cáo và slide
-  Kế hoạch thực hiện Tuần 9.md                    Kế hoạch chuẩn bị và bảo vệ đồ án ngày 23/12
-  ke_hoach_ca_nhan/ Kế hoạch công việc còn lại theo từng thành viên (08/12 - 23/12)
-  requirements.txt                                Danh sách thư viện Python dùng chung
+├── 01_dataset/               Chuẩn hóa nhãn, kiểm định rò rỉ cảnh (Issue #25), danh mục 10 lớp & link tải dữ liệu
+├── 02_augmentation/          Script Albumentations giả lập 4 kịch bản thời tiết (mưa, mờ, che khuất, ban đêm)
+├── 03_models_benchmark/      Huấn luyện & đánh giá YOLOv8n, YOLOv5u, MobileNetV2-SSD và ROI Classifier 11 lớp
+├── 04_tinyml_optimization/   Cắt tỉa (Pruning), lượng tử hóa Full INT8, phân tích Pareto và file mô hình INT8 (.tflite/.h)
+├── 05_firmware_esp32s3/      Phần cứng (BOM, sơ đồ đấu dây), firmware cảnh báo (traffic_sign_alert) & benchmark bo thật
+├── 06_reports_slides/        Báo cáo đồ án (PDF), Slide bảo vệ (PDF), hình biểu đồ thực nghiệm & bảng truy vết số liệu
+├── requirements.txt          Thư viện Python dùng chung
+└── README.md                 Tài liệu tổng quan dự án
 ```
 
-## Tiến độ thực hiện (Tuần 3 - Tuần 8) và báo cáo (Tuần 9)
+---
 
-|  Tuần  |     Thời gian     | Nội dung trọng tâm                                                                                                                                                                                                             | Trạng thái                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| :-----: | :----------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tuần 3 |   04/11 - 10/11   | Chốt đề tài, nộp Đề cương chi tiết và bảng kế hoạch tiến độ                                                                                                                                                      | Hoàn thành (đã nộp giảng viên)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Tuần 4 |   11/11 - 17/11   | Dựng khung dự án song song: danh mục 12 lớp, pipeline mẫu, driver ngoại vi và BOM phần cứng                                                                                                                             | Hoàn thành                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Tuần 5 |   18/11 - 24/11   | Dataset thật >= 1.000 ảnh, script PTQ INT8, firmware cảnh báo và mô phỏng Wokwi, Báo cáo Tuần 5                                                                                                                         | Hoàn thành (đã lập `Báo cáo Tuần 5 CE340.docx`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Tuần 6 |   25/11 - 01/12   | Kiểm tra bo mạch thật `[D5]`, Dataset v2 (3.295 ảnh), script Pruning/Pareto `[S6]`, bàn giao gói `Week6_T5_T6` và Báo cáo Tuần 6                                                                                  | Hoàn thành (đã lập `Báo cáo Tuần 6 CE340.docx` và nhận gói weights thật trên Drive ngày 02/12)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Tuần 7 |   02/12 - 08/12   | Đo bo thật & soak test 30 phút (`[D6]`), Pruning/Pareto (`[S6]`), YOLO 640 (`[T7]`), Dataset v3 và ROI Classifier (`[K4][T8][S7][D7]`), Báo cáo Tuần 7                                                             | Hoàn thành 95%: đã chốt Dataset v3 (`3.275` ảnh, 10 lớp) và ROI v2 (`5.977` crop, 11 lớp), hoàn tất khảo sát Pruning/Pareto, đo SSD INT8 & chạy liên tục 30 phút (`767,1 ms` / `1,3 FPS`, `38,8–39,8 °C`, `0` lỗi) và lập `Báo cáo Tuần 7 CE340.docx`; chỉ còn mục đo dòng điện `mA` (chưa có USB tester). |
-| Tuần 8 |   09/12 - 15/12   | Chốt phạm vi 10 lớp + demo ROI 11 lớp INT8; dự buổi hướng dẫn báo cáo/slide (09/12) và đăng ký lịch bảo vệ `23/12`; hoàn tất đo bo thật, đánh giá tập sạch/thời tiết, báo cáo và slide | Hoàn thành 95%: đã hoàn tất huấn luyện & nén Full INT8 ROI 11 lớp (`0,99 MB`, `6/6` ops ESP-NN, Top-1 val `86,08%` / test `77,74%` / test sạch `68,09%` / tập độc lập bên ngoài `78,41%`), đối chứng `YOLOv8n VR-TSD 640` (`73,69%` mAP@0.5; 4 kịch bản thời tiết `36,54%–57,13%`), đo thực tế trên ESP32-S3-CAM (`283,6 ms` invoke / `301,7 ms` toàn luồng / `3,3 FPS`, chạy liên tục 30 phút ở `42,8–45,8 °C`, `0` lỗi), lập `Báo cáo Tuần 8 CE340.docx` và hoàn thiện Báo cáo đồ án 5 chương + bộ 20 Slide. |
-| Tuần 9 | 16/12 - 23/12/2026 | Tối ưu bổ sung trên bo thật, hoàn thiện gói nộp cuối kỳ, quay video demo dự phòng, diễn tập thuyết trình và bảo vệ đồ án ngày `23/12`                                                                            | Hoàn thành 80% (cập nhật `21/12/2026`): đã đo đối chiếu FP32 vs INT8 trên bo (`16,7×`), nâng cấp `esp-nn 1.6.0` (`172,2 ms / 5,59 FPS`), kiểm chứng mô hình học sinh Student KD (`40,2 ms / 19,9 FPS / 182 KB SRAM`), chuẩn hóa Báo cáo/Slide/sơ đồ nối dây và kiểm tra công khai Google Drive & GitHub; còn lại ghép video demo + ảnh mạch thật, xuất PDF chốt cuối và diễn tập bảo vệ ngày `23/12`. |
+## Kiểm thử nhanh
+
+```bash
+pip install -r requirements.txt
+pytest 01_dataset/tests 02_augmentation/tests 03_models_benchmark/tests 04_tinyml_optimization/tests 05_firmware_esp32s3/tools/tests 05_firmware_esp32s3/traffic_sign_alert/host_tests -q
+python 05_firmware_esp32s3/tools/d8_roi_preflight.py
+```
+
+---
+
+## Thành viên nhóm thực hiện
+
+| STT | Họ và tên | MSSV | Vai trò |
+| :-: | :--- | :-: | :--- |
+| 1 | Trần Hoàng Hôn | `26410046` | Trưởng nhóm, ngoại vi (`OLED/Buzzer/LED`), tích hợp & tổng hợp báo cáo |
+| 2 | Nguyễn Duy Khang | `26410055` | Thu thập, chuẩn hóa dữ liệu QCVN 41:2019 & tăng cường thời tiết |
+| 3 | Phạm Thành Trung | `26410141` | Huấn luyện & đánh giá các mô hình Detection và ROI Classifier |
+| 4 | Vũ Văn Duy | `26410031` | Phần cứng ESP32-S3-CAM, firmware TFLite Micro & đo thực tế trên bo |
+| 5 | Hoàng Cao Sơn | `25730061` | Tối ưu hóa TinyML (Pruning, PTQ Full INT8 & phân tích Pareto) |
